@@ -531,6 +531,12 @@ namespace Orts.Viewer3D
                     case "Water":
                         Materials[materialKey] = new WaterMaterial(Viewer, textureName);
                         break;
+                    case "RealisticWater":
+                        Materials[materialKey] = new WaterMaterial(Viewer, textureName, false, true);
+                        break;
+                    case "WaterBottom":
+                        Materials[materialKey] = new WaterMaterial(Viewer, textureName, true);
+                        break;
                     case "Screen":
                         Materials[materialKey] = new ScreenMaterial(Viewer, textureName, options);
                         break;

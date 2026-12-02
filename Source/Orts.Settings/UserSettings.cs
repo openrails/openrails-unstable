@@ -284,6 +284,8 @@ namespace ORTS.Settings
         public bool UseMSTSEnv { get; set; }
         [Default(false)]
         public bool SignalLightGlow { get; set; }
+        [Default(true)]
+        public bool RealisticWater { get; set; }
         [Default(100)]
         public int AdhesionFactor { get; set; }
         [Default(10)]

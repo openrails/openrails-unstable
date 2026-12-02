@@ -265,6 +265,7 @@ namespace Menu
             checkSignalLightGlow.Checked = Settings.SignalLightGlow;
             checkUseLocationPassingPaths.Checked = Settings.UseLocationPassingPaths;
             checkUseMSTSEnv.Checked = Settings.UseMSTSEnv;
+            checkRealisticWater.Checked = Settings.RealisticWater;
             trackAdhesionFactor.Value = Settings.AdhesionFactor;
             trackAdhesionFactorChange.Value = Settings.AdhesionFactorChange;
             trackAdhesionFactor_ValueChanged(null, null);
@@ -499,6 +500,7 @@ namespace Menu
             Settings.SignalLightGlow = checkSignalLightGlow.Checked;
             Settings.UseLocationPassingPaths = checkUseLocationPassingPaths.Checked;
             Settings.UseMSTSEnv = checkUseMSTSEnv.Checked;
+            Settings.RealisticWater = checkRealisticWater.Checked;
             Settings.AdhesionFactor = (int)trackAdhesionFactor.Value;
             Settings.AdhesionFactorChange = (int)trackAdhesionFactorChange.Value;
             Settings.SuppressShapeWarnings = !checkShapeWarnings.Checked;

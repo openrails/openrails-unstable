@@ -23,6 +23,7 @@ using Orts.Common;
 using ORTS.Common;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 
 namespace Orts.Viewer3D
@@ -31,6 +32,7 @@ namespace Orts.Viewer3D
     public class WaterPrimitive : RenderPrimitive
     {
         static KeyValuePair<float, Material>[] WaterLayers;
+        static Material WaterBottomLayer;
 
         readonly Viewer Viewer;
         readonly int TileX, TileZ, Size;
@@ -38,6 +40,7 @@ namespace Orts.Viewer3D
         readonly IndexBuffer IndexBuffer;
         readonly int PrimitiveCount;
         readonly VertexBufferBinding[] VertexBufferBindings;
+        public readonly float WaterHeight;
 
         Matrix xnaMatrix = Matrix.Identity;
 
@@ -47,10 +50,33 @@ namespace Orts.Viewer3D
             TileX = tile.TileX;
             TileZ = tile.TileZ;
             Size = tile.Size;
+            WaterHeight = (tile.WaterNW + tile.WaterNE + tile.WaterSW + tile.WaterSE) * 0.25f;
 
-            if (Viewer.ENVFile.WaterLayers != null)
-            WaterLayers = Viewer.ENVFile.WaterLayers.Select(layer => new KeyValuePair<float, Material>(layer.Height, Viewer.MaterialManager.Load("Water", Viewer.Simulator.RoutePath + @"\envfiles\textures\" + layer.TextureName))).ToArray();
-  
+            var waterTextureDirectory = Path.Combine(Viewer.Game.ContentPath, "EnvMap", "Water-surface");
+            if (Viewer.ENVFile.WaterLayers != null && Viewer.ENVFile.WaterLayers.Count > 0)
+            {
+                var topLayer = Viewer.ENVFile.WaterLayers.OrderByDescending(layer => layer.Height).First();
+                WaterLayers = Viewer.ENVFile.WaterLayers.Select(layer =>
+                    new KeyValuePair<float, Material>(layer.Height, Viewer.MaterialManager.Load(
+                        Viewer.Settings.RealisticWater && ReferenceEquals(layer, topLayer) ? "RealisticWater" : "Water",
+                        Path.Combine(Viewer.Simulator.RoutePath, "envfiles", "textures", layer.TextureName)))).ToArray();
+            }
+            else if (Viewer.Settings.RealisticWater)
+            {
+                var waterBaseTexturePath = Path.Combine(waterTextureDirectory, "wave0_base.dds");
+                WaterLayers = new[]
+                {
+                    new KeyValuePair<float, Material>(0, Viewer.MaterialManager.Load("RealisticWater", waterBaseTexturePath)),
+                };
+            }
+            else
+                WaterLayers = null;
+
+            var bottomTexturePath = Path.Combine(waterTextureDirectory, "water_bottom.dds");
+            WaterBottomLayer = Viewer.Settings.RealisticWater
+                ? Viewer.MaterialManager.Load("WaterBottom", bottomTexturePath)
+                : null;
+
             LoadGeometry(Viewer.GraphicsDevice, tile, out PrimitiveCount, out IndexBuffer, out VertexBuffer);
 
             VertexBufferBindings = new[] { new VertexBufferBinding(VertexBuffer), new VertexBufferBinding(GetDummyVertexBuffer(viewer.GraphicsDevice)) };
@@ -63,10 +89,16 @@ namespace Orts.Viewer3D
             var dTileZ = TileZ - Viewer.Camera.TileZ;
             var mstsLocation = new Vector3(dTileX * 2048 - 1024 + 1024 * Size, 0, dTileZ * 2048 - 1024 + 1024 * Size);
 
-            if (Viewer.Camera.InFov(mstsLocation, Size * 1448f) && WaterLayers != null)
+            if (Viewer.Camera.InFov(mstsLocation, Size * 1448f) && WaterLayers != null && WaterLayers.Length > 0)
             {
                 xnaMatrix.M41 = mstsLocation.X;
                 xnaMatrix.M43 = -mstsLocation.Z;
+                var surfaceHeight = WaterLayers.Max(layer => layer.Key);
+                if (WaterBottomLayer != null)
+                {
+                    xnaMatrix.M42 = mstsLocation.Y + surfaceHeight - 3f;
+                    frame.AddPrimitive(WaterBottomLayer, this, RenderPrimitiveGroup.World, ref xnaMatrix);
+                }
                 foreach (var waterLayer in WaterLayers)
                 {
                     xnaMatrix.M42 = mstsLocation.Y + waterLayer.Key;
@@ -156,6 +188,7 @@ namespace Orts.Viewer3D
             if (WaterLayers == null) return;
             foreach (var material in WaterLayers.Select(kvp => kvp.Value))
                 material.Mark();
+            WaterBottomLayer?.Mark();
         }
     }
 
@@ -163,14 +196,43 @@ namespace Orts.Viewer3D
     {
         readonly EffectTechnique Technique;
         readonly Texture2D WaterTexture;
+        readonly Texture2D WaterBaseTexture;
+        readonly Texture2D WaterRoughnessTexture;
+        readonly Texture2D WaterNormalTexture;
+        readonly Texture2D WaterDistortionTexture;
         readonly PixelShaderOptions PixelShaderOptions;
+        public readonly bool IsBottomLayer;
+        public readonly bool IsReflectiveSurface;
 
         public WaterMaterial(Viewer viewer, string waterTexturePath)
+            : this(viewer, waterTexturePath, false, false)
+        {
+        }
+
+        public WaterMaterial(Viewer viewer, string waterTexturePath, bool isBottomLayer, bool isReflectiveSurface = false)
             : base(viewer, waterTexturePath)
         {
+            IsBottomLayer = isBottomLayer;
+            IsReflectiveSurface = isReflectiveSurface;
             WaterTexture = Viewer.TextureManager.Get(waterTexturePath, true);
-            Technique = Viewer.MaterialManager.SceneryShader.Techniques["Image"];
-            PixelShaderOptions |= PixelShaderOptions.HasNormals;
+            if (IsBottomLayer)
+            {
+                Technique = Viewer.MaterialManager.SceneryShader.Techniques["WaterBottom"];
+            }
+            else if (IsReflectiveSurface)
+            {
+                var waterTextureDirectory = Path.Combine(Viewer.Game.ContentPath, "EnvMap", "Water-surface");
+                WaterBaseTexture = Viewer.TextureManager.Get(Path.Combine(waterTextureDirectory, "wave0_base.dds"), true);
+                WaterRoughnessTexture = Viewer.TextureManager.Get(Path.Combine(waterTextureDirectory, "wave0_base_Roughness.dds"), true);
+                WaterNormalTexture = Viewer.TextureManager.Get(Path.Combine(waterTextureDirectory, "wave1_normal.dds"), true);
+                WaterDistortionTexture = Viewer.TextureManager.Get(Path.Combine(waterTextureDirectory, "distortion_map.dds"), true);
+                Technique = Viewer.MaterialManager.SceneryShader.Techniques["Water"];
+                PixelShaderOptions |= PixelShaderOptions.HasNormals;
+            }
+            else
+            {
+                Technique = Viewer.MaterialManager.SceneryShader.Techniques["Image"];
+            }
 
             SetSortingEffectId(Technique);
             SetSortingBlendStateId(BlendState.NonPremultiplied);
@@ -187,6 +249,13 @@ namespace Orts.Viewer3D
             shader.ImageTexture = WaterTexture;
             shader.ReferenceAlpha = 10f / 255f;
             shader.PixelShaderOptions = (uint)PixelShaderOptions;
+            if (IsReflectiveSurface)
+            {
+                shader.WaterBaseTexture = WaterBaseTexture;
+                shader.WaterRoughnessTexture = WaterRoughnessTexture;
+                shader.WaterNormalTexture = WaterNormalTexture;
+                shader.WaterDistortionTexture = WaterDistortionTexture;
+            }
 
             graphicsDevice.SamplerStates[(int)SceneryShader.Samplers.BaseColor] = SamplerState.LinearWrap;
             graphicsDevice.BlendState = BlendState.NonPremultiplied;
@@ -198,6 +267,8 @@ namespace Orts.Viewer3D
         {
             var shader = Viewer.MaterialManager.SceneryShader;
             var passes = shader.CurrentTechnique.Passes;
+            if (IsReflectiveSurface)
+                shader.WaterTime = (float)Viewer.Simulator.GameTime;
             for (int i = 0; i < passes.Count; i++)
             {
                 foreach (var item in renderItems)
@@ -226,6 +297,10 @@ namespace Orts.Viewer3D
         public override void Mark()
         {
             Viewer.TextureManager.Mark(WaterTexture);
+            Viewer.TextureManager.Mark(WaterBaseTexture);
+            Viewer.TextureManager.Mark(WaterRoughnessTexture);
+            Viewer.TextureManager.Mark(WaterNormalTexture);
+            Viewer.TextureManager.Mark(WaterDistortionTexture);
             base.Mark();
         }
     }

@@ -66,6 +66,17 @@ namespace Orts.Viewer3D
 
         readonly EffectParameter imageTexture;
         readonly EffectParameter overlayTexture;
+        readonly EffectParameter waterBaseTexture;
+        readonly EffectParameter waterRoughnessTexture;
+        readonly EffectParameter waterNormalTexture;
+        readonly EffectParameter waterDistortionTexture;
+        readonly EffectParameter waterReflectionTexture;
+        readonly EffectParameter waterReflectionViewProjection;
+        readonly EffectParameter waterReflectionClipPlane;
+        readonly EffectParameter waterReflectionClipEnabled;
+        readonly EffectParameter waterTime;
+        readonly EffectParameter waterSunDirection;
+        readonly EffectParameter waterSunColor;
         readonly EffectParameter overlayScale;
         readonly EffectParameter terrainMaterialMapTexture;
         readonly EffectParameter terrainMaterialNoiseTexture;
@@ -232,6 +243,28 @@ namespace Orts.Viewer3D
 
         public Texture2D OverlayTexture { set { overlayTexture.SetValue(value); } }
 
+        public Texture2D WaterBaseTexture { set { waterBaseTexture.SetValue(value); } }
+
+        public Texture2D WaterRoughnessTexture { set { waterRoughnessTexture.SetValue(value); } }
+
+        public Texture2D WaterNormalTexture { set { waterNormalTexture.SetValue(value); } }
+
+        public Texture2D WaterDistortionTexture { set { waterDistortionTexture.SetValue(value); } }
+
+        public Texture2D WaterReflectionTexture { set { waterReflectionTexture.SetValue(value); } }
+
+        public Matrix WaterReflectionViewProjection { set { waterReflectionViewProjection.SetValue(value); } }
+
+        public Vector4 WaterReflectionClipPlane { set { waterReflectionClipPlane.SetValue(value); } }
+
+        public float WaterReflectionClipEnabled { set { waterReflectionClipEnabled.SetValue(value); } }
+
+        public float WaterTime { set { waterTime.SetValue(value); } }
+
+        public Vector3 WaterSunDirection { set { waterSunDirection.SetValue(value); } }
+
+        public Vector3 WaterSunColor { set { waterSunColor.SetValue(value); } }
+
         public Texture2D EmissiveTexture { set { emissiveTexture.SetValue(value); } }
 
         public Texture2D NormalTexture { set { normalTexture.SetValue(value); } }
@@ -343,6 +376,17 @@ namespace Orts.Viewer3D
             sideVector = Parameters["SideVector"];
             imageTexture = Parameters["ImageTexture"];
             overlayTexture = Parameters["OverlayTexture"];
+            waterBaseTexture = Parameters["WaterBaseTexture"];
+            waterRoughnessTexture = Parameters["WaterRoughnessTexture"];
+            waterNormalTexture = Parameters["WaterNormalTexture"];
+            waterDistortionTexture = Parameters["WaterDistortionTexture"];
+            waterReflectionTexture = Parameters["WaterReflectionTexture"];
+            waterReflectionViewProjection = Parameters["WaterReflectionViewProjection"];
+            waterReflectionClipPlane = Parameters["WaterReflectionClipPlane"];
+            waterReflectionClipEnabled = Parameters["WaterReflectionClipEnabled"];
+            waterTime = Parameters["WaterTime"];
+            waterSunDirection = Parameters["WaterSunDirection"];
+            waterSunColor = Parameters["WaterSunColor"];
             emissiveTexture = Parameters["EmissiveTexture"];
             normalTexture = Parameters["NormalTexture"];
             metallicRoughnessTexture = Parameters["MetallicRoughnessTexture"];

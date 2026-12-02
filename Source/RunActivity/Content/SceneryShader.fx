@@ -20,7 +20,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 //#define DEBUG_SHADOW_COLORS
-
 #define CLEARCOAT
 #define IOR_SPECULAR
 
@@ -186,6 +185,53 @@ Texture2D LightsTexture; // 4 channels of 32 bit float, 3 pixels in a row contai
                          // pixel 1 xyz: direction (for point light = (0, 0, 0)), w: innerConeCos (in range 0-1: spot light; > 1: msts headlight; < 1: point or directional light)
                          // pixel 2 xyz: color pre-multiplied by intensity, w: outerConeCos (in range 0-1)
 
+Texture2D WaterNormalTexture;
+SamplerState WaterNormalSampler
+{
+    Filter = Linear;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+
+Texture2D WaterBaseTexture;
+SamplerState WaterBaseSampler
+{
+    Filter = Linear;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+
+Texture2D WaterRoughnessTexture;
+SamplerState WaterRoughnessSampler
+{
+    Filter = Linear;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+
+Texture2D WaterDistortionTexture;
+SamplerState WaterDistortionSampler
+{
+    Filter = Linear;
+    AddressU = Wrap;
+    AddressV = Wrap;
+};
+
+Texture2D WaterReflectionTexture;
+SamplerState WaterReflectionSampler
+{
+    Filter = Linear;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+
+float4x4 WaterReflectionViewProjection;
+float4 WaterReflectionClipPlane;
+float WaterReflectionClipEnabled;
+float WaterTime;
+float3 WaterSunDirection;
+float3 WaterSunColor;
+
 
 ////////////////////    V E R T E X   I N P U T S    ///////////////////////////
 
@@ -280,6 +326,14 @@ struct VERTEX_OUTPUT_PBR
     float3 Bitangent    : TEXCOORD5; // normal map bitangents
 };
 
+struct WATER_VERTEX_OUTPUT
+{
+    float4 Position : SV_POSITION;
+    float2 TexCoords : TEXCOORD0;
+    float3 WorldPosition : TEXCOORD1;
+    float4 ReflectionPosition : TEXCOORD2;
+};
+
 struct PIXEL_OUTPUT
 {
     float4 Color : SV_Target0;
@@ -288,10 +342,19 @@ struct PIXEL_OUTPUT
 
 ////////////////////    V E R T E X   S H A D E R S    /////////////////////////
 
+void _VSApplyWaterReflectionClip(float4 worldPosition, inout float4 clipPosition)
+{
+    if (WaterReflectionClipEnabled > 0.5 &&
+        dot(worldPosition, WaterReflectionClipPlane) < 0)
+        clipPosition.z = -clipPosition.w;
+}
+
 void _VSNormalProjection(in float3 InNormal, in float4x4 WorldTransform, inout float4 OutPosition, inout float4 OutRelPosition, inout float4 OutNormal_Light)
 {
-	OutRelPosition.xyz = mul(OutPosition, WorldTransform).xyz - ViewerPos.xyz;
+    float4 worldPosition = mul(OutPosition, WorldTransform);
+	OutRelPosition.xyz = worldPosition.xyz - ViewerPos.xyz;
 	OutPosition = mul(mul(mul(OutPosition, WorldTransform), View), Projection);
+    _VSApplyWaterReflectionClip(worldPosition, OutPosition);
 	OutRelPosition.w = OutPosition.z;
 	OutNormal_Light.xyz = normalize(mul(InNormal, (float3x3)WorldTransform).xyz);
 
@@ -317,6 +380,7 @@ void _VSSignalProjection(uniform bool Glow, in VERTEX_INPUT_SIGNAL In, inout VER
 		In.Position.xyz *= log(1 + max(0, length(relPos) - GlowCutOffM) / GlowScalingFactor) * ZBias;
 	}
 	Out.Position = mul(mul(mul(In.Position, World), View), Projection);
+    _VSApplyWaterReflectionClip(mul(In.Position, World), Out.Position);
 	Out.RelPosition.xyz = relPos;
 	Out.RelPosition.w = Out.Position.z;
 	Out.TexCoords.xy = In.TexCoords;
@@ -325,8 +389,10 @@ void _VSSignalProjection(uniform bool Glow, in VERTEX_INPUT_SIGNAL In, inout VER
 
 void _VSTransferProjection(in VERTEX_INPUT_TRANSFER In, inout VERTEX_OUTPUT Out)
 {
-    Out.RelPosition.xyz = mul(In.Position, World).xyz - ViewerPos.xyz;
+    float4 worldPosition = mul(In.Position, World);
+    Out.RelPosition.xyz = worldPosition.xyz - ViewerPos.xyz;
 	Out.Position = mul(mul(mul(In.Position, World), View), Projection);
+    _VSApplyWaterReflectionClip(worldPosition, Out.Position);
 	Out.RelPosition.w = Out.Position.z;
 	Out.TexCoords.xy = In.TexCoords;
 	Out.Normal_Light.w = 1;
@@ -567,6 +633,21 @@ VERTEX_OUTPUT VSGeneral(in VERTEX_INPUT In)
     return Out;
 }
 
+WATER_VERTEX_OUTPUT VSWater(in VERTEX_INPUT In)
+{
+    WATER_VERTEX_OUTPUT Out = (WATER_VERTEX_OUTPUT) 0;
+    float4 position = In.Position;
+    float3 normal = In.Normal;
+    _VSInstances(position, normal, In.Instance);
+
+    float4 worldPosition = mul(position, World);
+    Out.Position = mul(mul(worldPosition, View), Projection);
+    Out.WorldPosition = worldPosition.xyz;
+    Out.ReflectionPosition = mul(worldPosition, WaterReflectionViewProjection);
+    Out.TexCoords = In.TexCoords;
+    return Out;
+}
+
 VERTEX_OUTPUT VSTransfer(in VERTEX_INPUT_TRANSFER In)
 {
 	VERTEX_OUTPUT Out = (VERTEX_OUTPUT)0;
@@ -610,7 +691,9 @@ VERTEX_OUTPUT VSForest(in VERTEX_INPUT_FOREST In)
 
 	// Project vertex with fixed w=1 and normal=eye.
 	Out.Position = mul(mul(mul(In.Position, World), View), Projection);
-	Out.RelPosition.xyz = mul(In.Position, World).xyz - ViewerPos.xyz;
+    float4 worldPosition = mul(In.Position, World);
+    _VSApplyWaterReflectionClip(worldPosition, Out.Position);
+	Out.RelPosition.xyz = worldPosition.xyz - ViewerPos.xyz;
 	Out.RelPosition.w = Out.Position.z;
 	Out.TexCoords.xy = In.TexCoords;
 	Out.Normal_Light = EyeVector;
@@ -1526,6 +1609,72 @@ PIXEL_OUTPUT PSSignalLight(in VERTEX_OUTPUT In)
 
 ////////////////////    T E C H N I Q U E S    /////////////////////////////////
 
+PIXEL_OUTPUT PSWater(in WATER_VERTEX_OUTPUT In)
+{
+    PIXEL_OUTPUT Out = (PIXEL_OUTPUT) 0;
+
+    float2 uv = In.TexCoords * (20.0 / 64.0);
+    float moveFactor = WaterTime * 0.05;
+    float2 distortion = WaterDistortionTexture.Sample(
+        WaterDistortionSampler, float2(uv.x + moveFactor, uv.y)).rg * 0.01;
+    float2 distortedUV = uv + float2(distortion.x, distortion.y + moveFactor);
+    float2 waveOffset = (WaterDistortionTexture.Sample(
+        WaterDistortionSampler, distortedUV).rg * 2.0 - 1.0) * 0.01;
+    float4 normalMap = WaterNormalTexture.Sample(
+        WaterNormalSampler, uv + waveOffset + float2(moveFactor * 0.5, 0));
+    float3 waterNormal = normalize(float3(
+        (normalMap.r * 2.0 - 1.0) * 1.2,
+        normalMap.b,
+        (normalMap.g * 2.0 - 1.0) * 1.2));
+
+    float roughness = saturate(WaterRoughnessTexture.Sample(WaterRoughnessSampler, uv).r);
+    float4 routeColor = ImageTexture.Sample(ImageSampler, In.TexCoords);
+    float reflectionW = max(In.ReflectionPosition.w, 0.0001);
+    float2 reflectionBaseUV = In.ReflectionPosition.xy / reflectionW;
+    reflectionBaseUV = float2(reflectionBaseUV.x * 0.5 + 0.5, -reflectionBaseUV.y * 0.5 + 0.5);
+    float2 reflectionUV = reflectionBaseUV + waveOffset;
+    float reflectionInBounds = step(0.0001, In.ReflectionPosition.w) *
+        step(0.0, reflectionUV.x) * step(reflectionUV.x, 1.0) *
+        step(0.0, reflectionUV.y) * step(reflectionUV.y, 1.0);
+    float reflectionOutsideDistance = length(reflectionUV - saturate(reflectionUV));
+    float reflectionEdgeWeight = step(0.0001, In.ReflectionPosition.w) *
+        (1.0 - smoothstep(0.0, 0.04, reflectionOutsideDistance));
+    float reflectionWeight = max(reflectionInBounds, reflectionEdgeWeight);
+    float4 reflectionSample = WaterReflectionTexture.Sample(WaterReflectionSampler, saturate(reflectionUV));
+    float2 baseUV = uv + waveOffset;
+    float3 detailColor = WaterBaseTexture.Sample(WaterBaseSampler, baseUV).rgb;
+    float3 baseColor = lerp(routeColor.rgb, detailColor, 0.45);
+    float blurOffset = 0.002 + roughness * 0.006;
+    float4 blurA = WaterReflectionTexture.Sample(WaterReflectionSampler, saturate(reflectionUV + float2(blurOffset, blurOffset)));
+    float4 blurB = WaterReflectionTexture.Sample(WaterReflectionSampler, saturate(reflectionUV + float2(-blurOffset, blurOffset)));
+    float4 blurC = WaterReflectionTexture.Sample(WaterReflectionSampler, saturate(reflectionUV + float2(blurOffset, -blurOffset)));
+    float4 blurD = WaterReflectionTexture.Sample(WaterReflectionSampler, saturate(reflectionUV - float2(blurOffset, blurOffset)));
+    float3 blurredReflection = lerp(baseColor * 0.45,
+        (blurA.rgb + blurB.rgb + blurC.rgb + blurD.rgb) * 0.25,
+        reflectionWeight);
+    float3 reflection = lerp(baseColor * 0.45, reflectionSample.rgb, reflectionWeight);
+    reflection = lerp(reflection, blurredReflection, roughness * 0.65);
+
+    float3 viewDirection = normalize(ViewerPos.xyz - In.WorldPosition);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - saturate(dot(viewDirection, waterNormal)), 5.0);
+    float sunHighlight = pow(saturate(dot(reflect(-normalize(WaterSunDirection), waterNormal), viewDirection)), 96.0);
+    float3 sunGlint = WaterSunColor * sunHighlight * (0.18 + 0.24 * (1.0 - roughness));
+    Out.Color = float4(lerp(baseColor * 0.5, reflection, 0.45 + 0.32 * fresnel) + sunGlint, 0.98);
+    Out.Bloom = float4(0, 0, 0, 1);
+    return Out;
+}
+
+PIXEL_OUTPUT PSWaterBottom(in VERTEX_OUTPUT In)
+{
+    PIXEL_OUTPUT Out = (PIXEL_OUTPUT) 0;
+    float4 color = ImageTexture.Sample(ImageSampler, In.TexCoords.xy);
+    clip(color.a - ReferenceAlpha);
+    float3 deepWaterColor = float3(0.015, 0.10, 0.12);
+    Out.Color = float4(lerp(color.rgb, deepWaterColor, 0.72), color.a);
+    Out.Bloom = float4(0, 0, 0, 1);
+    return Out;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // IMPORTANT: ATI graphics cards/drivers do NOT like mixing shader model      //
 //            versions within a technique/pass. Always use the same vertex    //
@@ -1537,6 +1686,20 @@ technique Image {
 		VertexShader = compile vs_4_0 VSGeneral();
 		PixelShader = compile ps_4_0 PSImageNoClamp();
 	}
+}
+
+technique Water {
+    pass Pass_0 {
+        VertexShader = compile vs_4_0 VSWater();
+        PixelShader = compile ps_4_0 PSWater();
+    }
+}
+
+technique WaterBottom {
+    pass Pass_0 {
+        VertexShader = compile vs_4_0 VSGeneral();
+        PixelShader = compile ps_4_0 PSWaterBottom();
+    }
 }
 
 technique PbrBaseColorMap {

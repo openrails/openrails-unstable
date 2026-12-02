@@ -226,6 +226,7 @@
             this.trackAdhesionFactorChange = new System.Windows.Forms.TrackBar();
             this.trackAdhesionFactor = new System.Windows.Forms.TrackBar();
             this.checkUseMSTSEnv = new System.Windows.Forms.CheckBox();
+            this.checkRealisticWater = new System.Windows.Forms.CheckBox();
             this.label8 = new System.Windows.Forms.Label();
             this.pbSuperElevation = new System.Windows.Forms.PictureBox();
             this.numericSuperElevationGauge = new System.Windows.Forms.NumericUpDown();
@@ -2635,6 +2636,7 @@
             this.tabPageExperimental.Controls.Add(this.trackAdhesionFactorChange);
             this.tabPageExperimental.Controls.Add(this.trackAdhesionFactor);
             this.tabPageExperimental.Controls.Add(this.checkUseMSTSEnv);
+            this.tabPageExperimental.Controls.Add(this.checkRealisticWater);
             this.tabPageExperimental.Controls.Add(this.label8);
             this.tabPageExperimental.Controls.Add(this.pbSuperElevation);
             this.tabPageExperimental.Controls.Add(this.numericSuperElevationGauge);
@@ -2939,6 +2941,19 @@
             this.checkUseMSTSEnv.MouseEnter += new System.EventHandler(this.HelpIcon_MouseEnter);
             this.checkUseMSTSEnv.MouseLeave += new System.EventHandler(this.HelpIcon_MouseLeave);
             // 
+            // checkRealisticWater
+            //
+            this.checkRealisticWater.AutoSize = true;
+            this.checkRealisticWater.Location = new System.Drawing.Point(304, 236);
+            this.checkRealisticWater.Name = "checkRealisticWater";
+            this.checkRealisticWater.Size = new System.Drawing.Size(103, 17);
+            this.checkRealisticWater.TabIndex = 14;
+            this.checkRealisticWater.Text = "Realistic water";
+            this.toolTip1.SetToolTip(this.checkRealisticWater, "Enables animated, reflective water with depth haze. May reduce performance.");
+            this.checkRealisticWater.UseVisualStyleBackColor = true;
+            this.checkRealisticWater.MouseEnter += new System.EventHandler(this.HelpIcon_MouseEnter);
+            this.checkRealisticWater.MouseLeave += new System.EventHandler(this.HelpIcon_MouseLeave);
+            //
             // label8
             // 
             this.label8.AutoSize = true;
@@ -3224,6 +3239,7 @@
         private System.Windows.Forms.NumericUpDown numericDataLogTSInterval;
         private System.Windows.Forms.CheckBox checkDataLogTrainSpeed;
         private System.Windows.Forms.CheckBox checkUseMSTSEnv;
+        private System.Windows.Forms.CheckBox checkRealisticWater;
         private System.Windows.Forms.Label labelDistantMountainsViewingDistance;
         private System.Windows.Forms.NumericUpDown numericDistantMountainsViewingDistance;
         private System.Windows.Forms.CheckBox checkDistantMountains;
