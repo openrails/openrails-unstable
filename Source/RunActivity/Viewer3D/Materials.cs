@@ -678,6 +678,15 @@ namespace Orts.Viewer3D
 
             SceneryShader.Fog = FogColor;
 
+            var cameraWorldLocation = Viewer.Camera.CameraWorldLocation;
+            // Terrain coordinates are camera-tile-relative; preserve the repeating mask's world phase.
+            const double puddleTextureRepeatDistanceM = 250.0;
+            var puddleOffsetX = cameraWorldLocation.TileX * WorldLocation.TileSize % puddleTextureRepeatDistanceM;
+            var puddleOffsetZ = -cameraWorldLocation.TileZ * WorldLocation.TileSize % puddleTextureRepeatDistanceM;
+            if (puddleOffsetX < 0) puddleOffsetX += puddleTextureRepeatDistanceM;
+            if (puddleOffsetZ < 0) puddleOffsetZ += puddleTextureRepeatDistanceM;
+            SceneryShader.TerrainPuddleWorldOffset = new Vector2((float)puddleOffsetX, (float)puddleOffsetZ);
+
             if (Viewer.Settings.UseMSTSEnv == false)
             {
                 SceneryShader.Overcast = new Vector3(Viewer.Simulator.Weather.CloudCoverFactor, Viewer.Simulator.Weather.AmbientLightingIntensity, NightDayFactor);
@@ -690,6 +699,12 @@ namespace Orts.Viewer3D
                 ParticleEmitterShader.SetFog(Viewer.World.MSTSSky.mstsskyfogDistance, ref SharedMaterialManager.FogColor);
                 SceneryShader.SetViewerPos(Viewer.Camera.XnaLocation(Viewer.Camera.CameraWorldLocation), Viewer.World.MSTSSky.mstsskyfogDistance);
             }
+
+            var weather = Viewer.Simulator.Weather;
+            SceneryShader.TerrainPuddleWetness = Viewer.Settings.TerrainPuddles
+                ? MathHelper.Clamp(weather.PrecipitationIntensityPPSPM2 / 0.005f, 0, 1) *
+                    MathHelper.Clamp(weather.PrecipitationLiquidity, 0, 1)
+                : 0;
         }
 
         public void SetSphericalHarmonics(Vector3[] shDay, Vector3[] shNight = null, float nightDay = 1)
@@ -1872,10 +1887,9 @@ namespace Orts.Viewer3D
                     else
                     {
                         var determinantSign = Vector3.Dot(Vector3.Cross(item.XNAMatrix.Right, item.XNAMatrix.Up), item.XNAMatrix.Backward);
-                        if (determinantSign > 0)
-                            graphicsDevice.RasterizerState = (Options & SceneryMaterialOptions.PbrCullClockWise) != 0 ? RasterizerState.CullClockwise : RasterizerState.CullCounterClockwise;
-                        else
-                            graphicsDevice.RasterizerState = (Options & SceneryMaterialOptions.PbrCullClockWise) != 0 ? RasterizerState.CullCounterClockwise : RasterizerState.CullClockwise;
+                        var cullClockwise = ((Options & SceneryMaterialOptions.PbrCullClockWise) != 0) ^
+                            (determinantSign < 0) ^ shader.IsWaterReflectionPass;
+                        graphicsDevice.RasterizerState = cullClockwise ? RasterizerState.CullClockwise : RasterizerState.CullCounterClockwise;
                     }
 
                     if (item.RenderPrimitive is GltfShape.GltfPrimitive gltfPrimitive)

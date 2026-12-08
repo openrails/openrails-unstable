@@ -286,6 +286,8 @@ namespace ORTS.Settings
         public bool SignalLightGlow { get; set; }
         [Default(true)]
         public bool RealisticWater { get; set; }
+        [Default(true)]
+        public bool TerrainPuddles { get; set; }
         [Default(100)]
         public int AdhesionFactor { get; set; }
         [Default(10)]

@@ -44,6 +44,8 @@ namespace Orts.Viewer3D
     [CallOnThread("Render")]
     public class SceneryShader : Shader
     {
+        internal bool IsWaterReflectionPass { get; set; }
+
         readonly EffectParameter world;
         readonly EffectParameter view;
         readonly EffectParameter projection;
@@ -66,6 +68,11 @@ namespace Orts.Viewer3D
 
         readonly EffectParameter imageTexture;
         readonly EffectParameter overlayTexture;
+        readonly EffectParameter terrainPuddleTexture;
+        readonly EffectParameter terrainPuddleWorldOffset;
+        readonly EffectParameter terrainPuddleReflectionTexture;
+        readonly EffectParameter terrainPuddleReflectionViewProjection;
+        readonly EffectParameter terrainPuddleReflectionEnabled;
         readonly EffectParameter waterBaseTexture;
         readonly EffectParameter waterRoughnessTexture;
         readonly EffectParameter waterNormalTexture;
@@ -74,14 +81,38 @@ namespace Orts.Viewer3D
         readonly EffectParameter waterReflectionViewProjection;
         readonly EffectParameter waterReflectionClipPlane;
         readonly EffectParameter waterReflectionClipEnabled;
+        readonly EffectParameter waterReflectionViewerPos;
         readonly EffectParameter waterTime;
         readonly EffectParameter waterSunDirection;
         readonly EffectParameter waterSunColor;
+        readonly EffectParameter waterFlowDirection;
+        readonly EffectParameter waterFlowSpeed;
+        readonly EffectParameter waterUvScale;
+        readonly EffectParameter waterDistortionScale;
+        readonly EffectParameter waterWaveDistortionScale;
+        readonly EffectParameter waterNormalStrength;
+        readonly EffectParameter waterReflectionEdgeFade;
+        readonly EffectParameter waterReflectionBlurBase;
+        readonly EffectParameter waterReflectionBlurRoughness;
+        readonly EffectParameter waterBaseColorMix;
+        readonly EffectParameter waterNoReflectionBrightness;
+        readonly EffectParameter waterReflectionStrength;
+        readonly EffectParameter waterReflectionFresnelStrength;
+        readonly EffectParameter waterRoughnessBlurMix;
+        readonly EffectParameter waterFresnelBias;
+        readonly EffectParameter waterFresnelStrength;
+        readonly EffectParameter waterFresnelPower;
+        readonly EffectParameter waterSunGlintPower;
+        readonly EffectParameter waterSunGlintStrength;
+        readonly EffectParameter waterSunGlintRoughness;
+        readonly EffectParameter waterAlpha;
         readonly EffectParameter overlayScale;
         readonly EffectParameter terrainMaterialMapTexture;
         readonly EffectParameter terrainMaterialNoiseTexture;
         readonly EffectParameter terrainMaterialData;
         readonly EffectParameter terrainMaterialMapSide;
+        readonly EffectParameter terrainPuddleWetness;
+        float terrainPuddleWetnessValue;
 
         // glTF-PBR:
         readonly EffectParameter baseColorFactor;
@@ -253,17 +284,61 @@ namespace Orts.Viewer3D
 
         public Texture2D WaterReflectionTexture { set { waterReflectionTexture.SetValue(value); } }
 
+        public Texture2D TerrainPuddleTexture { set { terrainPuddleTexture.SetValue(value); } }
+
+        public Vector2 TerrainPuddleWorldOffset { set { terrainPuddleWorldOffset.SetValue(value); } }
+
+        public Texture2D TerrainPuddleReflectionTexture { set { terrainPuddleReflectionTexture.SetValue(value); } }
+
+        public Matrix TerrainPuddleReflectionViewProjection { set { terrainPuddleReflectionViewProjection.SetValue(value); } }
+
+        public float TerrainPuddleReflectionEnabled { set { terrainPuddleReflectionEnabled.SetValue(value); } }
+
         public Matrix WaterReflectionViewProjection { set { waterReflectionViewProjection.SetValue(value); } }
 
         public Vector4 WaterReflectionClipPlane { set { waterReflectionClipPlane.SetValue(value); } }
 
         public float WaterReflectionClipEnabled { set { waterReflectionClipEnabled.SetValue(value); } }
 
+        public Vector3 WaterReflectionViewerPos { set { waterReflectionViewerPos.SetValue(value); } }
+
+        public float TerrainPuddleWetness
+        {
+            get { return terrainPuddleWetnessValue; }
+            set
+            {
+                terrainPuddleWetnessValue = value;
+                terrainPuddleWetness.SetValue(value);
+            }
+        }
+
         public float WaterTime { set { waterTime.SetValue(value); } }
 
         public Vector3 WaterSunDirection { set { waterSunDirection.SetValue(value); } }
 
         public Vector3 WaterSunColor { set { waterSunColor.SetValue(value); } }
+
+        public Vector2 WaterFlowDirection { set { waterFlowDirection.SetValue(value); } }
+        public float WaterFlowSpeed { set { waterFlowSpeed.SetValue(value); } }
+        public float WaterUvScale { set { waterUvScale.SetValue(value); } }
+        public float WaterDistortionScale { set { waterDistortionScale.SetValue(value); } }
+        public float WaterWaveDistortionScale { set { waterWaveDistortionScale.SetValue(value); } }
+        public float WaterNormalStrength { set { waterNormalStrength.SetValue(value); } }
+        public float WaterReflectionEdgeFade { set { waterReflectionEdgeFade.SetValue(value); } }
+        public float WaterReflectionBlurBase { set { waterReflectionBlurBase.SetValue(value); } }
+        public float WaterReflectionBlurRoughness { set { waterReflectionBlurRoughness.SetValue(value); } }
+        public float WaterBaseColorMix { set { waterBaseColorMix.SetValue(value); } }
+        public float WaterNoReflectionBrightness { set { waterNoReflectionBrightness.SetValue(value); } }
+        public float WaterReflectionStrength { set { waterReflectionStrength.SetValue(value); } }
+        public float WaterReflectionFresnelStrength { set { waterReflectionFresnelStrength.SetValue(value); } }
+        public float WaterRoughnessBlurMix { set { waterRoughnessBlurMix.SetValue(value); } }
+        public float WaterFresnelBias { set { waterFresnelBias.SetValue(value); } }
+        public float WaterFresnelStrength { set { waterFresnelStrength.SetValue(value); } }
+        public float WaterFresnelPower { set { waterFresnelPower.SetValue(value); } }
+        public float WaterSunGlintPower { set { waterSunGlintPower.SetValue(value); } }
+        public float WaterSunGlintStrength { set { waterSunGlintStrength.SetValue(value); } }
+        public float WaterSunGlintRoughness { set { waterSunGlintRoughness.SetValue(value); } }
+        public float WaterAlpha { set { waterAlpha.SetValue(value); } }
 
         public Texture2D EmissiveTexture { set { emissiveTexture.SetValue(value); } }
 
@@ -376,6 +451,11 @@ namespace Orts.Viewer3D
             sideVector = Parameters["SideVector"];
             imageTexture = Parameters["ImageTexture"];
             overlayTexture = Parameters["OverlayTexture"];
+            terrainPuddleTexture = Parameters["TerrainPuddleTexture"];
+            terrainPuddleWorldOffset = Parameters["TerrainPuddleWorldOffset"];
+            terrainPuddleReflectionTexture = Parameters["TerrainPuddleReflectionTexture"];
+            terrainPuddleReflectionViewProjection = Parameters["TerrainPuddleReflectionViewProjection"];
+            terrainPuddleReflectionEnabled = Parameters["TerrainPuddleReflectionEnabled"];
             waterBaseTexture = Parameters["WaterBaseTexture"];
             waterRoughnessTexture = Parameters["WaterRoughnessTexture"];
             waterNormalTexture = Parameters["WaterNormalTexture"];
@@ -384,9 +464,31 @@ namespace Orts.Viewer3D
             waterReflectionViewProjection = Parameters["WaterReflectionViewProjection"];
             waterReflectionClipPlane = Parameters["WaterReflectionClipPlane"];
             waterReflectionClipEnabled = Parameters["WaterReflectionClipEnabled"];
+            waterReflectionViewerPos = Parameters["WaterReflectionViewerPos"];
             waterTime = Parameters["WaterTime"];
             waterSunDirection = Parameters["WaterSunDirection"];
             waterSunColor = Parameters["WaterSunColor"];
+            waterFlowDirection = Parameters["WaterFlowDirection"];
+            waterFlowSpeed = Parameters["WaterFlowSpeed"];
+            waterUvScale = Parameters["WaterUvScale"];
+            waterDistortionScale = Parameters["WaterDistortionScale"];
+            waterWaveDistortionScale = Parameters["WaterWaveDistortionScale"];
+            waterNormalStrength = Parameters["WaterNormalStrength"];
+            waterReflectionEdgeFade = Parameters["WaterReflectionEdgeFade"];
+            waterReflectionBlurBase = Parameters["WaterReflectionBlurBase"];
+            waterReflectionBlurRoughness = Parameters["WaterReflectionBlurRoughness"];
+            waterBaseColorMix = Parameters["WaterBaseColorMix"];
+            waterNoReflectionBrightness = Parameters["WaterNoReflectionBrightness"];
+            waterReflectionStrength = Parameters["WaterReflectionStrength"];
+            waterReflectionFresnelStrength = Parameters["WaterReflectionFresnelStrength"];
+            waterRoughnessBlurMix = Parameters["WaterRoughnessBlurMix"];
+            waterFresnelBias = Parameters["WaterFresnelBias"];
+            waterFresnelStrength = Parameters["WaterFresnelStrength"];
+            waterFresnelPower = Parameters["WaterFresnelPower"];
+            waterSunGlintPower = Parameters["WaterSunGlintPower"];
+            waterSunGlintStrength = Parameters["WaterSunGlintStrength"];
+            waterSunGlintRoughness = Parameters["WaterSunGlintRoughness"];
+            waterAlpha = Parameters["WaterAlpha"];
             emissiveTexture = Parameters["EmissiveTexture"];
             normalTexture = Parameters["NormalTexture"];
             metallicRoughnessTexture = Parameters["MetallicRoughnessTexture"];
@@ -428,6 +530,7 @@ namespace Orts.Viewer3D
             terrainMaterialNoiseTexture = Parameters["TerrainMaterialNoiseTexture"];
             terrainMaterialData = Parameters["TerrainMaterialData"];
             terrainMaterialMapSide = Parameters["TerrainMaterialMapSide"];
+            terrainPuddleWetness = Parameters["TerrainPuddleWetness"];
         }
     }
 

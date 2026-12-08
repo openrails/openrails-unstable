@@ -227,6 +227,7 @@
             this.trackAdhesionFactor = new System.Windows.Forms.TrackBar();
             this.checkUseMSTSEnv = new System.Windows.Forms.CheckBox();
             this.checkRealisticWater = new System.Windows.Forms.CheckBox();
+            this.checkTerrainPuddles = new System.Windows.Forms.CheckBox();
             this.label8 = new System.Windows.Forms.Label();
             this.pbSuperElevation = new System.Windows.Forms.PictureBox();
             this.numericSuperElevationGauge = new System.Windows.Forms.NumericUpDown();
@@ -326,9 +327,9 @@
             ((System.ComponentModel.ISupportInitialize)(this.pbSuperElevation)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericSuperElevationGauge)).BeginInit();
             this.SuspendLayout();
-            // 
+            //
             // buttonOK
-            // 
+            //
             this.buttonOK.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
             this.buttonOK.Location = new System.Drawing.Point(466, 446);
             this.buttonOK.Name = "buttonOK";
@@ -2637,6 +2638,7 @@
             this.tabPageExperimental.Controls.Add(this.trackAdhesionFactor);
             this.tabPageExperimental.Controls.Add(this.checkUseMSTSEnv);
             this.tabPageExperimental.Controls.Add(this.checkRealisticWater);
+            this.tabPageExperimental.Controls.Add(this.checkTerrainPuddles);
             this.tabPageExperimental.Controls.Add(this.label8);
             this.tabPageExperimental.Controls.Add(this.pbSuperElevation);
             this.tabPageExperimental.Controls.Add(this.numericSuperElevationGauge);
@@ -2944,7 +2946,7 @@
             // checkRealisticWater
             //
             this.checkRealisticWater.AutoSize = true;
-            this.checkRealisticWater.Location = new System.Drawing.Point(304, 236);
+            this.checkRealisticWater.Location = new System.Drawing.Point(27, 218);
             this.checkRealisticWater.Name = "checkRealisticWater";
             this.checkRealisticWater.Size = new System.Drawing.Size(103, 17);
             this.checkRealisticWater.TabIndex = 14;
@@ -2953,6 +2955,19 @@
             this.checkRealisticWater.UseVisualStyleBackColor = true;
             this.checkRealisticWater.MouseEnter += new System.EventHandler(this.HelpIcon_MouseEnter);
             this.checkRealisticWater.MouseLeave += new System.EventHandler(this.HelpIcon_MouseLeave);
+            //
+            // checkTerrainPuddles
+            //
+            this.checkTerrainPuddles.AutoSize = true;
+            this.checkTerrainPuddles.Location = new System.Drawing.Point(27, 242);
+            this.checkTerrainPuddles.Name = "checkTerrainPuddles";
+            this.checkTerrainPuddles.Size = new System.Drawing.Size(102, 17);
+            this.checkTerrainPuddles.TabIndex = 15;
+            this.checkTerrainPuddles.Text = "Terrain puddles";
+            this.toolTip1.SetToolTip(this.checkTerrainPuddles, "Adds wet, puddle-like highlights to nearly level terrain while it rains.");
+            this.checkTerrainPuddles.UseVisualStyleBackColor = true;
+            this.checkTerrainPuddles.MouseEnter += new System.EventHandler(this.HelpIcon_MouseEnter);
+            this.checkTerrainPuddles.MouseLeave += new System.EventHandler(this.HelpIcon_MouseLeave);
             //
             // label8
             // 
@@ -3240,6 +3255,7 @@
         private System.Windows.Forms.CheckBox checkDataLogTrainSpeed;
         private System.Windows.Forms.CheckBox checkUseMSTSEnv;
         private System.Windows.Forms.CheckBox checkRealisticWater;
+        private System.Windows.Forms.CheckBox checkTerrainPuddles;
         private System.Windows.Forms.Label labelDistantMountainsViewingDistance;
         private System.Windows.Forms.NumericUpDown numericDistantMountainsViewingDistance;
         private System.Windows.Forms.CheckBox checkDistantMountains;
