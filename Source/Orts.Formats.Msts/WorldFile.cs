@@ -78,6 +78,8 @@ namespace Orts.Formats.Msts
 
     public class Tr_Worldfile : List<WorldObject>
     {
+        public string WaterSettingsFileName { get; private set; }
+
         static HashSet<TokenID> UnknownBlockIDs = new HashSet<TokenID>()
         {
             TokenID.VDbIdCount,
@@ -163,6 +165,9 @@ namespace Orts.Formats.Msts
                     break;
                 case TokenID.Tr_Watermark:
                     currentWatermark = subBlock.ReadInt();
+                    break;
+                case TokenID.ORTSWaterSettings:
+                    WaterSettingsFileName = subBlock.ReadString();
                     break;
                 default:
                     if (!UnknownBlockIDs.Contains(subBlock.ID))

@@ -59,6 +59,24 @@
     <Content Include="Content\EnvMap\brdfLUT.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Content\EnvMap\Water-surface\distortion_map.dds">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Content\EnvMap\Water-surface\water_bottom.dds">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Content\EnvMap\Water-surface\wave0_base.dds">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Content\EnvMap\Water-surface\wave0_base_Roughness.dds">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Content\EnvMap\Water-surface\wave1_normal.dds">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Content\EnvMap\Water-surface\Puddles.dds">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="Content\ETCS\ETCS_DMI_symbols_credit.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>

@@ -370,6 +370,8 @@ namespace Orts.Viewer3D
 
         public override void Render(GraphicsDevice graphicsDevice, IEnumerable<RenderItem> renderItems, ref Matrix XNAViewMatrix, ref Matrix XNAProjectionMatrix)
         {
+            var isReflectedView = XNAViewMatrix.Determinant() < 0;
+
             // Adjust Fog color for day-night conditions and overcast
             FogDay2Night(Viewer.World.Sky.SolarDirection.Y, Viewer.Simulator.Weather.CloudCoverFactor);
 
@@ -411,7 +413,7 @@ namespace Orts.Viewer3D
             SkyShader.CurrentTechnique = SkyShader.Techniques["Moon"];
             Viewer.World.Sky.Primitive.Element = SkyPrimitive.SkyElement.Moon;
             graphicsDevice.BlendState = BlendState.NonPremultiplied;
-            graphicsDevice.RasterizerState = RasterizerState.CullClockwise;
+            graphicsDevice.RasterizerState = isReflectedView ? RasterizerState.CullNone : RasterizerState.CullClockwise;
 
             ShaderPassesMoon.Reset();
             while (ShaderPassesMoon.MoveNext())
@@ -428,7 +430,7 @@ namespace Orts.Viewer3D
             // Clouds
             SkyShader.CurrentTechnique = SkyShader.Techniques["Clouds"];
             Viewer.World.Sky.Primitive.Element = SkyPrimitive.SkyElement.Clouds;
-            graphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
+            graphicsDevice.RasterizerState = isReflectedView ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
 
             ShaderPassesClouds.Reset();
             while (ShaderPassesClouds.MoveNext())

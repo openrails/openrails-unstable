@@ -1719,6 +1719,7 @@ namespace Orts.Parsers.Msts
         MaxStackedContainers = 0x0005080C,
         Length = 0x0005080D,
         Flipped = 0x0005080E,
+        ORTSWaterSettings = 0x0005080F,
 
         // TSRE namespace (6), with the same reserved local range.
         Ruler = 0x00060800,
