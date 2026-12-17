@@ -246,7 +246,7 @@ namespace Orts.Viewer3D
         internal void Mark()
         {
             if (WaterTile != null)
-                WaterPrimitive.Mark();
+                WaterTile.Mark();
 
             for (var x = 0; x < PatchCount; ++x)
                 for (var z = 0; z < PatchCount; ++z)
@@ -594,6 +594,7 @@ namespace Orts.Viewer3D
         EffectTechnique Technique;
         protected readonly Texture2D PatchTexture;
         protected readonly Texture2D PatchTextureOverlay;
+        protected readonly Texture2D TerrainPuddleTexture;
         protected readonly float OverlayScale;
         readonly PixelShaderOptions PixelShaderOptions;
         protected static readonly SamplerState OverlaySamplerState = new SamplerState
@@ -617,6 +618,9 @@ namespace Orts.Viewer3D
             PatchTextureOverlay = textures.Length > 1 ? Viewer.TextureManager.Get(textures[1]) : null;
             var converted = textures.Length > 2 && float.TryParse(textures[2], out OverlayScale);
             OverlayScale = OverlayScale != 0 && converted ?  OverlayScale : 32;
+            if (Viewer.Settings.TerrainPuddles)
+                TerrainPuddleTexture = Viewer.TextureManager.Get(Path.Combine(Viewer.Game.ContentPath,
+                    "EnvMap", "Water-surface", "Puddles.dds"), true);
             Technique = Viewer.MaterialManager.SceneryShader.Techniques["Terrain"];
             PixelShaderOptions |= PixelShaderOptions.HasNormals;
 
@@ -632,6 +636,7 @@ namespace Orts.Viewer3D
             shader.CurrentTechnique = Technique;
             shader.ImageTexture = PatchTexture;
             shader.OverlayTexture = PatchTextureOverlay;
+            shader.TerrainPuddleTexture = TerrainPuddleTexture;
             shader.OverlayScale = OverlayScale;
             shader.PixelShaderOptions = (uint)PixelShaderOptions;
 
@@ -673,6 +678,7 @@ namespace Orts.Viewer3D
         {
             Viewer.TextureManager.Mark(PatchTexture);
             Viewer.TextureManager.Mark(PatchTextureOverlay);
+            Viewer.TextureManager.Mark(TerrainPuddleTexture);
         }
     }
 
@@ -726,6 +732,7 @@ namespace Orts.Viewer3D
             ref Matrix xnaProjectionMatrix)
         {
             var shader = Viewer.MaterialManager.SceneryShader;
+            shader.TerrainPuddleTexture = TerrainPuddleTexture;
             graphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
             graphicsDevice.SamplerStates[(int)SceneryShader.Samplers.BaseColor] = SamplerState.LinearWrap;
             graphicsDevice.SamplerStates[(int)SceneryShader.Samplers.Overlay] = OverlaySamplerState;

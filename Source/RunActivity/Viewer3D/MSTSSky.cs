@@ -569,6 +569,8 @@ namespace Orts.Viewer3D
         }
         public override void Render(GraphicsDevice graphicsDevice, IEnumerable<RenderItem> renderItems, ref Matrix XNAViewMatrix, ref Matrix XNAProjectionMatrix)
         {
+            var isReflectedView = XNAViewMatrix.Determinant() < 0;
+
             // Adjust Fog color for day-night conditions and overcast
             FogDay2Night(
                 Viewer.World.MSTSSky.mstsskysolarDirection.Y,
@@ -609,7 +611,7 @@ namespace Orts.Viewer3D
             Viewer.World.MSTSSky.MSTSSkyMesh.drawIndex = 2;
 
             graphicsDevice.BlendState = BlendState.NonPremultiplied;
-            graphicsDevice.RasterizerState = RasterizerState.CullClockwise;
+            graphicsDevice.RasterizerState = isReflectedView ? RasterizerState.CullNone : RasterizerState.CullClockwise;
 
             // Send the transform matrices to the shader
             int mstsskyRadius = Viewer.World.MSTSSky.MSTSSkyMesh.mstsskyRadius;
@@ -636,7 +638,7 @@ namespace Orts.Viewer3D
                     MSTSSkyShader.CurrentTechnique = MSTSSkyShader.Techniques["Clouds"];
                     Viewer.World.MSTSSky.MSTSSkyMesh.drawIndex = 3;
 
-                    graphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
+                    graphicsDevice.RasterizerState = isReflectedView ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
 
                     ShaderPassesClouds[0].Reset();
                     while (ShaderPassesClouds[0].MoveNext())
