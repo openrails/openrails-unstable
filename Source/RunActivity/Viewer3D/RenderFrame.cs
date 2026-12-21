@@ -183,6 +183,11 @@ namespace Orts.Viewer3D
 
             public int Compare(RenderItem x, RenderItem y)
             {
+                if (x.Material is WaterMaterial xWater && y.Material is WaterMaterial yWater &&
+                    ReferenceEquals(x.RenderPrimitive, y.RenderPrimitive) &&
+                    xWater.IsBottomLayer != yWater.IsBottomLayer)
+                    return xWater.IsBottomLayer ? -1 : 1;
+
                 // For unknown reasons, this would crash with an ArgumentException (saying Compare(x, x) != 0)
                 // sometimes when calculated as two values and subtracted. Presumed cause is floating point.
                 var xd = (x.XNAMatrix.Translation - XNAViewerPos).LengthSquared();
@@ -399,6 +404,8 @@ namespace Orts.Viewer3D
         static readonly Vector3 BaseMoonGlow = new Vector3(245f / 255f, 243f / 255f, 206f / 255f);
         const float BaseSunIntensity = 1;
         const float BaseMoonIntensity = BaseSunIntensity / 380000;
+        static Viewer TerrainPuddleReflectionViewer;
+        static float? TerrainPuddleReflectionHeight;
         public const float HeadLightIntensity = 4; // Using the old linear attenuation model.
         // If ever switching to the new physically based model, this should be changed to about 250000 and the attenuation formula in the shader should be updated accordingly.
         // See some sample values: https://docs.unity3d.com/Packages/com.unity.cloud.gltfast@5.2/manual/LightUnits.html
@@ -421,6 +428,11 @@ namespace Orts.Viewer3D
 
         internal RenderTarget2D RenderSurface;
         SpriteBatchMaterial RenderSurfaceMaterial;
+        RenderTarget2D WaterReflectionSurface;
+        RenderTarget2D WaterReflectionSurfaceLowResolution;
+        RenderTarget2D TerrainPuddleReflectionSurface;
+        Matrix WaterReflectionViewProjection;
+        Matrix TerrainPuddleReflectionViewProjection;
 
         readonly RenderItemCollection[][] RenderItems = new RenderItemCollection[(int)RenderPrimitiveSequence.Sentinel][];
         readonly ulong[][] RenderItemKeys = new ulong[(int)RenderPrimitiveSequence.Sentinel][];
@@ -460,6 +472,7 @@ namespace Orts.Viewer3D
 
         public Vector3 SolarDirection { get; private set; }
         Camera Camera;
+        Viewer Viewer;
         Vector3 CameraLocation;
         Vector3 XNACameraLocation;
         Matrix XNACameraView;
@@ -533,6 +546,17 @@ namespace Orts.Viewer3D
                 RenderTargetUsage.PreserveContents
             );
 
+            WaterReflectionSurface = new RenderTarget2D(Game.RenderProcess.GraphicsDevice, width, height, false,
+                RenderSurface.Format, DepthFormat.Depth24, 0, RenderTargetUsage.DiscardContents);
+
+            WaterReflectionSurfaceLowResolution = new RenderTarget2D(Game.RenderProcess.GraphicsDevice,
+                Math.Max(1, width / 2), Math.Max(1, height / 2), false,
+                RenderSurface.Format, DepthFormat.Depth24, 0, RenderTargetUsage.DiscardContents);
+
+            TerrainPuddleReflectionSurface = new RenderTarget2D(Game.RenderProcess.GraphicsDevice,
+                Math.Max(1, width / 2), Math.Max(1, height / 2), false,
+                RenderSurface.Format, DepthFormat.Depth24, 0, RenderTargetUsage.DiscardContents);
+
             RenderSurfaceBloomCombine = new RenderTarget2D(Game.RenderProcess.GraphicsDevice, width, height, false,
                 RenderSurface.Format,
                 RenderSurface.DepthStencilFormat,
@@ -566,6 +590,9 @@ namespace Orts.Viewer3D
         void DisposeRenderSurfaces()
         {
             RenderSurface?.Dispose();
+            WaterReflectionSurface?.Dispose();
+            WaterReflectionSurfaceLowResolution?.Dispose();
+            TerrainPuddleReflectionSurface?.Dispose();
             RenderSurfaceBloomCombine?.Dispose();
             BloomSurfaceMip0?.Dispose();
             BloomSurfaceMip1?.Dispose();
@@ -608,6 +635,7 @@ namespace Orts.Viewer3D
 
         public void PrepareFrame(Viewer viewer)
         {
+            Viewer = viewer;
             RenderSurfaceMaterial = RenderSurfaceMaterial ?? new SpriteBatchMaterial(viewer, BlendState.Opaque);
             SceneryShader = SceneryShader ?? viewer.MaterialManager.SceneryShader;
             ShadowMapMaterial = ShadowMapMaterial ?? (ShadowMapMaterial)viewer.MaterialManager.Load("ShadowMap");
@@ -913,6 +941,31 @@ namespace Orts.Viewer3D
             if (Game.Settings.DynamicShadows && (RenderProcess.ShadowMapCount > 0) && ShadowMapMaterial != null)
                 DrawShadows(graphicsDevice, logging);
 
+            if (Viewer != null && Camera != null)
+            {
+                if (!ReferenceEquals(TerrainPuddleReflectionViewer, Viewer))
+                {
+                    TerrainPuddleReflectionViewer = Viewer;
+                    TerrainPuddleReflectionHeight = null;
+                }
+
+                if (Viewer.Tiles.GetTile(Camera.TileX, Camera.TileZ) != null)
+                    TerrainPuddleReflectionHeight = Viewer.Tiles.GetElevation(Camera.CameraWorldLocation);
+            }
+
+            if (SceneryShader != null)
+                SceneryShader.TerrainPuddleReflectionEnabled = 0;
+            if (Game.Settings.TerrainPuddles && Camera != null && SceneryShader != null &&
+                SceneryShader.TerrainPuddleWetness > 0 &&
+                TerrainPuddleReflectionHeight.HasValue)
+            {
+                TerrainPuddleReflectionViewProjection = DrawReflectionPass(graphicsDevice, logging,
+                    TerrainPuddleReflectionHeight.Value, ref XNACameraProjection, TerrainPuddleReflectionSurface);
+                SceneryShader.TerrainPuddleReflectionTexture = TerrainPuddleReflectionSurface;
+                SceneryShader.TerrainPuddleReflectionViewProjection = TerrainPuddleReflectionViewProjection;
+                SceneryShader.TerrainPuddleReflectionEnabled = 1;
+            }
+
             DrawSimple(graphicsDevice, logging);
 
             for (var i = 0; i < (int)RenderPrimitiveSequence.Sentinel; i++)
@@ -1024,6 +1077,9 @@ namespace Orts.Viewer3D
 
             graphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Color.Transparent, 1, 0);
 
+            if (Game.Settings.DynamicShadows && RenderProcess.ShadowMapCount > 0)
+                SceneryShader?.SetShadowMap(ShadowMapLightViewProjShadowProj, ShadowMap, RenderProcess.ShadowMapLimit);
+
             if (Game.Settings.DistantMountains)
             {
                 if (logging) Console.WriteLine("  DrawSimple (Distant Mountains) {");
@@ -1032,9 +1088,6 @@ namespace Orts.Viewer3D
 
                 graphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Transparent, 1, 0);
             }
-
-            if (Game.Settings.DynamicShadows && RenderProcess.ShadowMapCount > 0)
-                SceneryShader?.SetShadowMap(ShadowMapLightViewProjShadowProj, ShadowMap, RenderProcess.ShadowMapLimit);
 
             var excludeMaterial = Game.Settings.DistantMountains ? SkyDM : null;
             if (logging) Console.WriteLine("  DrawSimple {");
@@ -1057,13 +1110,74 @@ namespace Orts.Viewer3D
             }
         }
 
-        void DrawSequences(GraphicsDevice graphicsDevice, ref Matrix projection, bool logging, Func<Material, bool> excludeMaterial)
+        void DrawWaterReflection(GraphicsDevice graphicsDevice, bool logging, float reflectionHeight,
+            ref Matrix projection, RenderTarget2D reflectionSurface)
+        {
+            WaterReflectionViewProjection = DrawReflectionPass(graphicsDevice, logging,
+                reflectionHeight, ref projection, reflectionSurface);
+
+            SceneryShader.WaterReflectionTexture = reflectionSurface;
+            SceneryShader.WaterReflectionViewProjection = WaterReflectionViewProjection;
+            SceneryShader.WaterSunDirection = SolarDirection;
+            var lowSun = 1 - MathHelper.Clamp((SolarDirection.Y - 0.02f) / 0.28f, 0, 1);
+            var warmSunColor = SolarDirection.X >= 0
+                ? new Vector3(1.0f, 0.82f, 0.52f)
+                : new Vector3(1.0f, 0.38f, 0.20f);
+            SceneryShader.WaterSunColor = Vector3.Lerp(Vector3.One, warmSunColor, lowSun) *
+                MathHelper.Clamp((SolarDirection.Y + 0.15f) / 0.3f, 0, 1);
+        }
+
+        Matrix DrawReflectionPass(GraphicsDevice graphicsDevice, bool logging, float reflectionHeight,
+            ref Matrix projection, RenderTarget2D reflectionSurface)
+        {
+            var reflection = Matrix.CreateScale(1, -1, 1);
+            reflection.M42 = 2 * reflectionHeight;
+            var reflectedView = reflection * XNACameraView;
+            var reflectionViewProjection = reflectedView * XNACameraProjection;
+            var cameraView = XNACameraView;
+            var renderTargets = graphicsDevice.GetRenderTargets();
+            var viewport = graphicsDevice.Viewport;
+
+            try
+            {
+                graphicsDevice.SetRenderTarget(reflectionSurface);
+                graphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.Transparent, 1, 0);
+                XNACameraView = reflectedView;
+                SceneryShader.WaterReflectionViewerPos = Matrix.Invert(reflectedView).Translation;
+                SceneryShader.WaterReflectionClipPlane = new Vector4(0, 1, 0, -reflectionHeight);
+                SceneryShader.WaterReflectionClipEnabled = 1;
+                SceneryShader.IsWaterReflectionPass = true;
+                DrawSequences(graphicsDevice, ref XNACameraProjection, logging,
+                    material => material is WaterMaterial, waterReflectionPass: true);
+            }
+            finally
+            {
+                XNACameraView = cameraView;
+                SceneryShader.WaterReflectionClipEnabled = 0;
+                SceneryShader.IsWaterReflectionPass = false;
+                graphicsDevice.SetRenderTargets(renderTargets);
+                graphicsDevice.Viewport = viewport;
+                SceneryShader?.SetPerFrame(ref XNACameraView, ref projection);
+            }
+
+            return reflectionViewProjection;
+        }
+
+        void DrawSequences(GraphicsDevice graphicsDevice, ref Matrix projection, bool logging,
+            Func<Material, bool> excludeMaterial, bool waterReflectionPass = false)
         {
             SceneryShader?.SetPerFrame(ref XNACameraView, ref projection);
             BloomShader?.SetPerFrame(Camera.Exposure);
             
             for (var i = 0; i < (int)RenderPrimitiveSequence.Sentinel; i++)
             {
+                if (waterReflectionPass &&
+                    i != (int)RenderPrimitiveSequence.Sky &&
+                    i != (int)RenderPrimitiveSequence.WorldOpaque &&
+                    i != (int)RenderPrimitiveSequence.WorldBlended &&
+                    i != (int)RenderPrimitiveSequence.Lights)
+                    continue;
+
                 if (logging) Console.WriteLine("    {0} {{", (RenderPrimitiveSequence)i);
                 var sequence = RenderItems[i];
 
@@ -1081,9 +1195,38 @@ namespace Orts.Viewer3D
 #endif
                     var transparentPass = !RenderPrimitive.SequenceForOpaque.Contains((RenderPrimitiveSequence)i) ? sequenceMaterial : null;
 
-                    sequenceMaterial.SetState(graphicsDevice, transparentPass);
-                    sequenceMaterial.Render(graphicsDevice, renderItems, ref XNACameraView, ref projection);
-                    sequenceMaterial.ResetState(graphicsDevice);
+                    if (!waterReflectionPass &&
+                        i == (int)RenderPrimitiveSequence.WorldBlended &&
+                        sequenceMaterial is WaterMaterial waterMaterial &&
+                        waterMaterial.IsReflectiveSurface)
+                    {
+                        foreach (var waterHeightGroup in renderItems.GroupBy(item =>
+                        {
+                            if (!(item.RenderPrimitive is WaterPrimitive.WaterRegionPrimitive waterRegion))
+                                throw new InvalidOperationException("Reflective water material can only render water regions.");
+                            return waterRegion.ParentWater.WaterHeight + item.XNAMatrix.Translation.Y;
+                        }))
+                        {
+                            var reflectionHeight = waterHeightGroup.Key + waterMaterial.ReflectionHeightOffset;
+                            var nearestWaterDistanceSquared = waterHeightGroup.Min(item =>
+                                (item.XNAMatrix.Translation - XNACameraLocation).LengthSquared());
+                            var reflectionSurface = nearestWaterDistanceSquared < 300 * 300
+                                ? WaterReflectionSurface
+                                : WaterReflectionSurfaceLowResolution;
+                            DrawWaterReflection(graphicsDevice, logging, reflectionHeight, ref projection, reflectionSurface);
+                            sequenceMaterial.SetState(graphicsDevice, transparentPass);
+                            sequenceMaterial.Render(graphicsDevice, waterHeightGroup, ref XNACameraView, ref projection);
+                            sequenceMaterial.ResetState(graphicsDevice);
+                        }
+                    }
+                    else
+                    {
+                        sequenceMaterial.SetState(graphicsDevice, transparentPass);
+                        if (waterReflectionPass)
+                            graphicsDevice.RasterizerState = RasterizerState.CullNone;
+                        sequenceMaterial.Render(graphicsDevice, renderItems, ref XNACameraView, ref projection);
+                        sequenceMaterial.ResetState(graphicsDevice);
+                    }
                 }
                 if (logging) Console.WriteLine("    }");
             }
